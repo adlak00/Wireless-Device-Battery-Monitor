@@ -319,6 +319,23 @@ bool Pick(const AppleDevice& dev, Advert& best) {
 
 std::wstring Pct(int v) { return v < 0 ? L"?" : std::to_wstring(v) + L"%"; }
 
+// Over-ear models with one battery (no buds, no case). Their message carries the level in the nibble
+// that holds the left bud for earbuds (OpenPods "single pods"); the other bud and case fields are
+// meaningless there (an AirPods Max at 90% sends "other bud 0, case 0").
+bool IsSingleBattery(UINT16 model) {
+    switch (model) {
+        case 0x200A:  // AirPods Max (Lightning)
+        case 0x201F:  // AirPods Max (USB-C)
+        case 0x2006:  // Beats Solo3
+        case 0x2009:  // Beats Studio3
+        case 0x200C:  // Beats Solo Pro
+        case 0x2017:  // Beats Studio Pro
+            return true;
+        default:
+            return false;
+    }
+}
+
 }  // namespace
 
 void PollAirPods(PollContext& ctx) {
@@ -341,6 +358,14 @@ void PollAirPods(PollContext& ctx) {
         s.name = d.name.empty() ? L"AirPods" : d.name;
         s.key = L"airpods:" + Hex4(d.pid) + L":" + s.name;
         s.kind = DeviceKind::Headset;
+        s.graceSec = 300;
+        if (IsSingleBattery(a.model ? a.model : d.pid)) {
+            s.percent = a.left >= 0 ? a.left : a.right;
+            s.charging = a.leftChg || a.rightChg;
+            s.via = L"Bluetooth";
+            ctx.out.push_back(s);
+            continue;
+        }
         // The lower bud is what runs out first; a bud sitting in the case reports as charging.
         int lo = a.left < 0 ? a.right : a.right < 0 ? a.left : (a.left < a.right ? a.left : a.right);
         s.percent = lo;
