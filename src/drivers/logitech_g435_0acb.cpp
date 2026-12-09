@@ -168,16 +168,16 @@ void PollLogitechG435Acb(PollContext& ctx) {
     ULONGLONG now = GetTickCount64();
     bool paused = InterlockedCompareExchange(&g_paused, 0, 0) != 0;
     bool force = !paused && InterlockedExchange(&g_force, 0) != 0;
+    if (paused && !g_cache.have) {
+        // Paused before the first read: whether the headset is even on is unknown, so it is not
+        // listed at all (an entry without a level showed as "?" on the taskbar). Still claimed so
+        // the generic fallbacks leave the dongle alone.
+        ReleaseSRWLockExclusive(&g_lock);
+        ctx.Claim(kVid, kPid);
+        return;
+    }
     if (paused || (g_cache.have && now < g_cache.next && !force)) {
-        DeviceStatus s;
-        if (g_cache.have) {
-            s = g_cache.st;
-        } else {  // paused before the first read: list the headset without a level
-            s.key = L"g435:" + Hex4(kPid);
-            s.name = L"Logitech G435";
-            s.kind = DeviceKind::Headset;
-            s.via = L"2.4 GHz receiver";
-        }
+        DeviceStatus s = g_cache.st;
         if (paused) s.detail = L"odczyty baterii wstrzymane";
         ReleaseSRWLockExclusive(&g_lock);
         ctx.Add(s, kVid, kPid);

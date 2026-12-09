@@ -116,6 +116,7 @@ void SaveHidden() {
 bool IsHidden(const std::wstring& key) { return g_hidden.count(key) != 0; }
 
 bool IsEntryHidden(const TrayEntry& e) {
+    if (e.st.percent < 0 && e.lastPct < 0) return true;  // no level ever: a bare "?" says nothing (still listed in the menu)
     return IsHidden(e.st.key) || (g_hideLastKnown && (e.st.asleep || (e.st.percent < 0 && e.lastPct >= 0)));
 }
 
